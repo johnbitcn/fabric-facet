@@ -111,9 +111,10 @@ class ModrinthDescriptionTest(unittest.TestCase):
                           'publish_modrinth', 'push:', 'tags:']:
             self.assertNotIn(forbidden, workflow)
 
-    def test_both_workflows_gate_sync_on_modrinth_publishing(self):
+    def test_release_workflows_gate_sync_on_modrinth_publishing(self):
         root = Path(__file__).resolve().parent.parent
-        for name in ['publish.yml', 'publish-preview-26.4-pre-2.yml']:
+        for name in ['publish.yml', 'publish-preview-26.4-pre-2.yml',
+                     'publish-preview-26.4-rc-1.yml']:
             workflow = (root / '.github/workflows' / name).read_text()
             step = workflow.split('      - name: Update Modrinth project description\n', 1)[1].split('\n      - name:', 1)[0]
             self.assertIn("if: (github.event_name == 'push' || inputs.publish_modrinth) && "
