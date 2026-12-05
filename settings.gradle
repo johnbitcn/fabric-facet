@@ -1,4 +1,10 @@
 pluginManagement {
+	def loomVersionProperty = providers.gradleProperty('includeSnapshots').getOrElse('false').toBoolean()
+			? 'loom_version_26_4_rc_1' : 'loom_version'
+	plugins {
+		id 'net.fabricmc.fabric-loom' version providers.gradleProperty(loomVersionProperty).get()
+	}
+
 	repositories {
 		maven {
 			name = 'Fabric'
@@ -15,7 +21,7 @@ include 'versions:fabric-26.1'
 include 'versions:fabric-26.2'
 include 'versions:fabric-26.3'
 if (providers.gradleProperty('includeSnapshots').getOrElse('false').toBoolean()) {
-	include 'versions:fabric-26.4-pre-2'
+	include 'versions:fabric-26.4-rc-1'
 }
 include 'versions:neoforge-26.1'
 include 'versions:neoforge-26.1.2'

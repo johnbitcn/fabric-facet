@@ -1,7 +1,7 @@
 # Building Facet
 
-Run all commands from the repository root. Use the included Gradle wrapper;
-a separate Gradle installation is not required.
+Run all commands from the repository root. Use the included Gradle wrapper
+for stable targets. The 26.4 preview uses a newer Gradle version.
 
 For development priorities, older-version support, and selective ports, see
 [Version Maintenance](docs/version-maintenance.md).
@@ -15,7 +15,7 @@ For development priorities, older-version support, and selective ports, see
 - On macOS, Linux, and other Unix-like systems, use `./gradlew`
 - On Windows, use `gradlew.bat` in place of `./gradlew`
 
-The project uses Gradle 9.5.0 and compiles all modules for Java 25. Verify the
+The wrapper uses Gradle 9.5.0. All modules compile for Java 25. Verify the
 Gradle runtime and detected Java installation with:
 
 ```sh
@@ -31,7 +31,7 @@ Modules follow the `versions/<loader>-<minecraft-version>` naming convention.
 | `versions/fabric-26.1` | Fabric | 26.1 | `Facet-Fabric-<mod-version>-26.1.jar` |
 | `versions/fabric-26.2` | Fabric | 26.2 | `Facet-Fabric-<mod-version>-26.2.jar` |
 | `versions/fabric-26.3` | Fabric | 26.3 | `Facet-Fabric-<mod-version>-26.3.jar` |
-| `versions/fabric-26.4-pre-2` | Fabric | 26.4 Pre-release 2 | `Facet-Fabric-<mod-version>-26.4-pre-2.jar` |
+| `versions/fabric-26.4-rc-1` | Fabric | 26.4 Release Candidate 1 | `Facet-Fabric-<mod-version>-26.4-rc-1.jar` |
 | `versions/neoforge-26.1` | NeoForge | 26.1 | `Facet-NeoForge-<mod-version>-26.1.jar` |
 | `versions/neoforge-26.1.2` | NeoForge | 26.1.2 | `Facet-NeoForge-<mod-version>-26.1.2.jar` |
 | `versions/neoforge-26.2` | NeoForge | 26.2 | `Facet-NeoForge-<mod-version>-26.2.jar` |
@@ -114,22 +114,23 @@ allowed resource loading and Facet model baking to finish. Restore that local
 setting after diagnosis. The project does not disable the loading window in
 published JARs. Default startup did not complete on this macOS setup.
 
-## Fabric 26.4 Pre-release 2 Preview
+## Fabric 26.4 Release Candidate 1 Preview
 
-Use Java 25 to run Gradle. If the default Java installation is newer, set
-`JAVA_HOME` explicitly, for example on macOS:
+Use Java 25 and a local Gradle 9.8 or newer (not the stable Gradle 9.5
+wrapper). Enabling snapshots selects Loom 1.19.7, which can read the RC1
+LWJGL version suffix `-mojang`. The default build still uses Loom 1.17.13.
+For example, on macOS:
 
 ```sh
-JAVA_HOME=$(/usr/libexec/java_home -v 25) ./gradlew -PincludeSnapshots=true :versions:fabric-26.4-pre-2:build
-JAVA_HOME=$(/usr/libexec/java_home -v 25) ./gradlew -PincludeSnapshots=true :versions:fabric-26.4-pre-2:runClient
+JAVA_HOME=$(/usr/libexec/java_home -v 25) gradle -PincludeSnapshots=true :versions:fabric-26.4-rc-1:build
+JAVA_HOME=$(/usr/libexec/java_home -v 25) gradle -PincludeSnapshots=true :versions:fabric-26.4-rc-1:runClient
 ```
 
 This target uses vanilla `MaterialBaker`, `ModelManager`, `SectionCompiler`, and
-`ModelBlockRenderer` hooks. Fabric API `0.167.1+26.4` still does not include
-Fabric Model Loading API, Fabric Renderer API, or Indigo. This API release is
-listed for Pre-release 1 on Modrinth and was verified locally on Pre-release 2
-with Loader 0.20.1. Build dependencies and minimum runtime requirements are
-pinned separately in `gradle.properties`.
+`ModelBlockRenderer` hooks. Fabric API `0.168.1+26.4` does not include Fabric
+Model Loading API, Fabric Renderer API, or Indigo. Upstream uses the same API
+version for Pre-release 3 and Release Candidate 1. Build dependencies and
+minimum runtime requirements are pinned separately in `gradle.properties`.
 Preview classes override shared classes only in this target's `sourceSets`.
 Brittle-ice logic and textures stay in this module. Tests reuse the shared
 outline and Fabric 26.2 behavior tests, with preview-specific overrides.
@@ -137,14 +138,10 @@ Placement and hover previews use the Fabric submit event for improved
 transparency and the active Fabric render pass for classic transparency.
 Mod Menu is compile-only; it is not installed by `runClient`.
 
-The preview target is not part of the stable release workflow.
-The preview uses `.github/workflows/publish-preview-26.4-pre-2.yml`, triggered
-by annotated tags named `v<mod-version>-mc26.4-pre-2-preview.<number>`.
-The workflow publishes one main JAR and its SHA-256 manifest to a GitHub
-prerelease, then publishes the same JAR to Modrinth as Alpha. Manual recovery
-requires an existing preview tag and explicit destination selection. Both
-GitHub and Modrinth read the notes from `release-notes/<preview-tag>.md`.
-Do not use `scripts/release.sh` or a plain `v<mod-version>` tag for previews.
+The RC1 target is not part of the stable release workflow and has no publishing
+workflow on this branch. `.github/workflows/publish-preview-26.4-pre-2.yml` is
+only for Pre-release 2 tags. Do not use `scripts/release.sh` or a plain
+`v<mod-version>` tag for previews.
 
 In-world acceptance must cover baked outlines, special block markers, water
 and lava direction arrows, lava interior fog, holographic night vision, and
