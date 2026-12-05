@@ -138,10 +138,13 @@ Placement and hover previews use the Fabric submit event for improved
 transparency and the active Fabric render pass for classic transparency.
 Mod Menu is compile-only; it is not installed by `runClient`.
 
-The RC1 target is not part of the stable release workflow and has no publishing
-workflow on this branch. `.github/workflows/publish-preview-26.4-pre-2.yml` is
-only for Pre-release 2 tags. Do not use `scripts/release.sh` or a plain
-`v<mod-version>` tag for previews.
+The RC1 target is not part of the stable release workflow. Use
+`.github/workflows/publish-preview-26.4-rc-1.yml` with an annotated
+`v<mod-version>-mc26.4-rc-1-preview.<number>` tag. It publishes one main JAR
+to GitHub as a prerelease and to Modrinth as Alpha. To validate without
+publishing, dispatch the workflow without a tag and leave both destinations
+disabled. Recovery requires an existing preview tag and explicit destinations.
+Do not use `scripts/release.sh` or a plain `v<mod-version>` tag for previews.
 
 In-world acceptance must cover baked outlines, special block markers, water
 and lava direction arrows, lava interior fog, holographic night vision, and
