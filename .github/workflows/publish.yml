@@ -242,6 +242,22 @@ jobs:
           curseforge-game-version-filter: none
           curseforge-changelog: ${{ env.RELEASE_NOTES }}
 
+      - name: Publish Fabric 26.4 to CurseForge
+        if: contains(fromJSON(steps.targets.outputs.targets), 'fabric-26.4') && (github.event_name == 'push' || inputs.publish_curseforge)
+        uses: Kira-NT/mc-publish@v3
+        with:
+          curseforge-id: ${{ secrets.CURSEFORGE_PROJECT_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          curseforge-files: release/Facet-Fabric-${{ env.RELEASE_VERSION }}-26.4.jar
+          curseforge-name: Facet ${{ env.RELEASE_VERSION }} for Minecraft 26.4
+          curseforge-version: ${{ env.RELEASE_VERSION }}+mc26.4
+          curseforge-version-type: release
+          curseforge-loaders: fabric
+          curseforge-environment: client
+          curseforge-game-versions: 26.4
+          curseforge-game-version-filter: none
+          curseforge-changelog: ${{ env.RELEASE_NOTES }}
+
       - name: Publish NeoForge 26.1 to CurseForge
         if: contains(fromJSON(steps.targets.outputs.targets), 'neoforge-26.1') && (github.event_name == 'push' || inputs.publish_curseforge)
         uses: Kira-NT/mc-publish@v3
@@ -354,6 +370,22 @@ jobs:
           modrinth-loaders: fabric
           modrinth-environment: client
           modrinth-game-versions: 26.3
+          modrinth-game-version-filter: none
+          modrinth-changelog: ${{ env.RELEASE_NOTES }}
+
+      - name: Publish Fabric 26.4 to Modrinth
+        if: contains(fromJSON(steps.targets.outputs.targets), 'fabric-26.4') && (github.event_name == 'push' || inputs.publish_modrinth)
+        uses: Kira-NT/mc-publish@v3
+        with:
+          modrinth-id: ${{ secrets.MODRINTH_PROJECT_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          modrinth-files: release/Facet-Fabric-${{ env.RELEASE_VERSION }}-26.4.jar
+          modrinth-name: Facet ${{ env.RELEASE_VERSION }} for Minecraft 26.4
+          modrinth-version: ${{ env.RELEASE_VERSION }}+mc26.4
+          modrinth-version-type: release
+          modrinth-loaders: fabric
+          modrinth-environment: client
+          modrinth-game-versions: 26.4
           modrinth-game-version-filter: none
           modrinth-changelog: ${{ env.RELEASE_NOTES }}
 

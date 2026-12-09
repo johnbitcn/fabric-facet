@@ -6,11 +6,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
+import java.util.function.Predicate;
+
+import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
+import net.fabricmc.fabric.api.client.renderer.v1.mesh.ShadeMode;
+import net.fabricmc.fabric.api.util.TriState;
 
 import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.renderer.block.BlockQuadOutput;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
@@ -77,7 +81,6 @@ public final class FacetBlockOverlay {
 			new Material(Identifier.fromNamespaceAndPath("facet", "block/netherrack_average"), false);
 
 	private static final ThreadLocal<ReloadContext> RELOAD_CONTEXT = new ThreadLocal<>();
-	private static final ThreadLocal<BlockQuadOutput> LAYER_OUTPUT = new ThreadLocal<>();
 	private static final ConcurrentHashMap<FullCubeStripKey, Map<Direction, List<BakedQuad>>> FULL_CUBE_STRIP_CACHE =
 			new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<FaceSymbolKey, Map<Direction, BakedQuad>> FACE_SYMBOL_CACHE =
@@ -201,19 +204,6 @@ public final class FacetBlockOverlay {
 		return context.warning;
 	}
 
-	public static void pushLayerOutput(BlockQuadOutput layerOutput) {
-		LAYER_OUTPUT.set(layerOutput);
-	}
-
-	public static void popLayerOutput() {
-		LAYER_OUTPUT.remove();
-	}
-
-	public static BlockQuadOutput overlayOutput(BlockQuadOutput fallback) {
-		BlockQuadOutput layerOutput = LAYER_OUTPUT.get();
-		return layerOutput != null ? layerOutput : fallback;
-	}
-
 	private static Material.Baked bakeBlockMaterial(MaterialBaker baker, SpriteLoader.Preparations blockAtlas,
 			Material material, ModelDebugName debugName) {
 		TextureAtlasSprite sprite = blockAtlas.getSprite(material.sprite());
@@ -254,11 +244,11 @@ public final class FacetBlockOverlay {
 	}
 
 	@FunctionalInterface
-	public interface OverlayQuadConsumer {
+	private interface OverlayQuadConsumer {
 		void accept(BakedQuad quad, int color, boolean useAmbientOcclusion);
 	}
 
-	public static final class OutlineBlockStateModel implements BlockStateModel {
+	private static final class OutlineBlockStateModel implements BlockStateModel {
 		private final BlockStateModel wrapped;
 		private final Material.Baked outlineMaterial;
 		private final Material.Baked symbolMaterial;
@@ -312,21 +302,46 @@ public final class FacetBlockOverlay {
 			return wrapped.hasMaterialFlag(flag);
 		}
 
-		public boolean brittleIce() {
-			return brittleIce;
+		@Override
+		public Material.Baked particleMaterial(BlockAndTintGetter level, BlockPos pos, BlockState state) {
+			return wrapped.particleMaterial(level, pos, state);
 		}
 
-		public boolean rainbowOutline() {
-			return rainbowOutline;
+		@Override
+		public void emitQuads(QuadEmitter emitter, BlockAndTintGetter level, BlockPos pos, BlockState state,
+				RandomSource random, Predicate<Direction> cullTest) {
+			if (level == BlockAndTintGetter.EMPTY) {
+				wrapped.emitQuads(emitter, level, pos, state, random, cullTest);
+				return;
+			}
+
+			BlockStateModel baked = selectBakedModel(level, pos, state);
+			BlockStateModel base = brittleIce
+					? selectBrittleIceModel(state)
+					: baked != null ? baked : selectFallbackBaseModel();
+			base.emitQuads(emitter, level, pos, state, random, cullTest);
+
+			boolean emitOutline = !brittleIce && baked == null && shouldEmitOutline(level, pos, state);
+			if (!emitOutline && GraffitiStore.getTypes(pos, state) == null) {
+				return;
+			}
+			boolean useAo = emitOutline && state.getLightEmission() == 0 && useAmbientOcclusion(state.getSeed(pos));
+			// Emit after the base model so opaque leaves do not force overlays onto the solid layer.
+			emitOverlays(level, pos, state, FacetOutlineRules.culledFaces(cullTest), emitOutline,
+					(quad, color, quadAo) -> emitter.fromBakedQuad(quad)
+							.color(color, color, color, color)
+							.ambientOcclusion(quadAo && useAo ? TriState.DEFAULT : TriState.FALSE)
+							.shadeMode(ShadeMode.VANILLA)
+							.emit());
 		}
 
-		public BlockStateModel selectBrittleIceModel(BlockState state) {
+		private BlockStateModel selectBrittleIceModel(BlockState state) {
 			return brittleIceModel != null && FacetBrittleIce.shouldUseBrittleIceOutline(state, FacetConfig.enabled())
 					? brittleIceModel
 					: wrapped;
 		}
 
-		public BlockStateModel selectBakedModel(BlockAndTintGetter level, BlockPos pos, BlockState state) {
+		private BlockStateModel selectBakedModel(BlockAndTintGetter level, BlockPos pos, BlockState state) {
 			if (!brittleIce && bakedModel != null && FacetConfig.enabled()
 					&& FacetBakedOutlineTextures.matchesWidth(FacetConfig.effectiveEdgeWidth())
 					&& FacetOutlineRules.shouldRender(level, pos, state)) {
@@ -338,19 +353,15 @@ public final class FacetBlockOverlay {
 			return null;
 		}
 
-		public BlockStateModel selectFallbackBaseModel() {
+		private BlockStateModel selectFallbackBaseModel() {
 			return netherrackModel != null && FacetConfig.enabled() ? netherrackModel : wrapped;
 		}
 
-		public boolean shouldEmitOutline(BlockAndTintGetter level, BlockPos pos, BlockState state) {
+		private boolean shouldEmitOutline(BlockAndTintGetter level, BlockPos pos, BlockState state) {
 			return FacetConfig.enabled() && (rainbowOutline || FacetOutlineRules.shouldRender(level, pos, state));
 		}
 
-		public boolean hasGraffiti(BlockPos pos, BlockState state) {
-			return GraffitiStore.getTypes(pos, state) != null;
-		}
-
-		public boolean useAmbientOcclusion(long seed) {
+		private boolean useAmbientOcclusion(long seed) {
 			if (staticAmbientOcclusion != null) {
 				return staticAmbientOcclusion;
 			}
@@ -359,7 +370,7 @@ public final class FacetBlockOverlay {
 			return parts.isEmpty() || parts.getFirst().useAmbientOcclusion();
 		}
 
-		public void emitOverlays(BlockAndTintGetter level, BlockPos pos, BlockState state,
+		private void emitOverlays(BlockAndTintGetter level, BlockPos pos, BlockState state,
 				int culledFaces, boolean emitOutline, OverlayQuadConsumer consumer) {
 			VoxelShape shape = null;
 			if (emitOutline) {

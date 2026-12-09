@@ -16,7 +16,6 @@ def versionConfigs = [
 				modMenuDependency: findProperty("modmenu_dependency_26_1"),
 				minecraftDependency: "~26.1",
 				legacyRenderer: true,
-				modMenuRuntime: true,
 		],
 		":versions:fabric-26.2": [
 				archivesName: "Facet-Fabric",
@@ -28,7 +27,6 @@ def versionConfigs = [
 				modMenuDependency: findProperty("modmenu_dependency_26_2"),
 				minecraftDependency: "~26.2",
 				legacyRenderer: true,
-				modMenuRuntime: true,
 		],
 		":versions:fabric-26.3": [
 				archivesName: "Facet-Fabric",
@@ -40,27 +38,19 @@ def versionConfigs = [
 				modMenuDependency: findProperty("modmenu_dependency_26_3"),
 				minecraftDependency: "~26.3",
 				legacyRenderer: true,
-				modMenuRuntime: true,
 		],
-		":versions:fabric-26.4-rc-1": [
+		":versions:fabric-26.4": [
 				archivesName: "Facet-Fabric",
-				minecraftVersion: findProperty("minecraft_version_26_4_rc_1"),
-				loaderVersion: findProperty("loader_version_26_4_rc_1"),
-				loaderMinVersion: findProperty("loader_min_version_26_4_rc_1"),
-				fabricApiVersion: findProperty("fabric_api_version_26_4_rc_1"),
-				fabricApiMinVersion: findProperty("fabric_api_min_version_26_4_rc_1"),
-				lifecycleEventsVersion: findProperty("lifecycle_events_version_26_4_rc_1"),
-				modMenuDependency: findProperty("modmenu_dependency_26_4_rc_1"),
-				minecraftDependency: "26.4-rc.1",
-				preview: true,
+				minecraftVersion: findProperty("minecraft_version_26_4"),
+				loaderMinVersion: findProperty("loader_min_version_26_4"),
+				fabricApiVersion: findProperty("fabric_api_version_26_4"),
+				fabricApiMinVersion: findProperty("fabric_api_min_version_26_4"),
+				lifecycleEventsVersion: findProperty("lifecycle_events_version_26_4"),
+				modMenuDependency: findProperty("modmenu_dependency_26_4"),
+				minecraftDependency: "26.4",
 				legacyRenderer: false,
-				modMenuRuntime: false,
 		],
 	]
-
-if (findProject(":versions:fabric-26.4-rc-1") == null) {
-	versionConfigs.remove(":versions:fabric-26.4-rc-1")
-}
 
 allprojects {
 	group = rootProject.maven_group
@@ -93,7 +83,8 @@ subprojects {
 }
 
 versionConfigs.each { projectPath, cfg ->
-	def loaderVersion = cfg.loaderVersion ?: rootProject.loader_version
+	def isFabric26_4 = projectPath == ":versions:fabric-26.4"
+	def hasTests = projectPath == ":versions:fabric-26.2" || isFabric26_4
 	project(projectPath) {
 		apply plugin: "net.fabricmc.fabric-loom"
 		apply plugin: "com.modrinth.minotaur"
@@ -125,8 +116,8 @@ versionConfigs.each { projectPath, cfg ->
 				}
 
 				java.setSrcDirs(javaDirs)
-				if (cfg.preview) {
-					// Preview overrides must not change the sources compiled by stable targets.
+				if (!cfg.legacyRenderer) {
+					// Version overrides replace shared sources only in this target.
 					java.exclude { entry ->
 						def override = file("src/client/java/${entry.path}")
 						override.isFile() && entry.file != override
@@ -138,24 +129,23 @@ versionConfigs.each { projectPath, cfg ->
 
 		dependencies {
 			minecraft "com.mojang:minecraft:${cfg.minecraftVersion}"
-			implementation "net.fabricmc:fabric-loader:${loaderVersion}"
+			implementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
 			implementation "net.fabricmc.fabric-api:fabric-api:${cfg.fabricApiVersion}"
 			implementation "net.fabricmc.fabric-api:fabric-lifecycle-events-v1:${cfg.lifecycleEventsVersion}"
-			if (cfg.modMenuRuntime) {
-				implementation cfg.modMenuDependency
-			} else {
-				compileOnly cfg.modMenuDependency
+			implementation(cfg.modMenuDependency) {
+				// Keep the 26.4 API modules aligned with the pinned Fabric API bundle.
+				transitive = !isFabric26_4
 			}
-			if (projectPath == ":versions:fabric-26.2" || cfg.preview) {
+			if (hasTests) {
 				testImplementation platform("org.junit:junit-bom:5.12.1")
 				testImplementation "org.junit.jupiter:junit-jupiter"
 				testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 			}
 		}
 
-		if (projectPath == ":versions:fabric-26.2" || cfg.preview) {
+		if (hasTests) {
 			sourceSets.test.java.srcDir(rootProject.file("src/outline_core/test/java"))
-			if (cfg.preview) {
+			if (isFabric26_4) {
 				sourceSets.test.java.srcDir(rootProject.file("versions/fabric-26.2/src/test/java"))
 				sourceSets.test.java.exclude { entry ->
 					def override = file("src/test/java/${entry.path}")
@@ -223,9 +213,7 @@ versionConfigs.each { projectPath, cfg ->
 				projectId = findProperty("modrinth_project_id") ?: System.getenv("MODRINTH_PROJECT_ID")
 				versionName = "${cfg.archivesName} ${rootProject.mod_version} for Minecraft ${cfg.minecraftVersion}"
 				versionNumber = "${rootProject.mod_version}+mc${cfg.minecraftVersion}"
-				versionType = cfg.preview
-						? "alpha"
-						: findProperty("modrinth_version_type") ?: "release"
+				versionType = findProperty("modrinth_version_type") ?: "release"
 				uploadFile = tasks.named("jar").get()
 				gameVersions = [cfg.minecraftVersion]
 				loaders = ["fabric"]

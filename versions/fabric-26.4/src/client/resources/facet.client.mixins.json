@@ -19,9 +19,7 @@
     "HologramNightVisionMixin",
     "NetherrackTextureMixin",
     "MaterialBakerMixin",
-    "ModelManagerMixin",
-    "SectionCompilerMixin",
-    "ModelBlockRendererMixin"
+    "ModelManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1
