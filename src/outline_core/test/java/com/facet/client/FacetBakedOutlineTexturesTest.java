@@ -139,6 +139,29 @@ class FacetBakedOutlineTexturesTest {
 	}
 
 	@Test
+	void duplicateSourceIdsUseTheFirstBakeableSpriteAndChargeOnlyOnce() throws ReflectiveOperationException {
+		var white = fixtures.contents("minecraft:block/white_concrete", 16, 0xFFDCDCDC);
+		var invalid = fixtures.contents("custom:block/stone", 16, 0xFF808080);
+		invalid.facet$getOriginalImage().setPixel(8, 8, 0x00808080);
+		var first = fixtures.contents("custom:block/stone", 16, 16, 16, 0xFF123456, 0.125f);
+		var duplicate = fixtures.contents("custom:block/stone", 16, 16, 16, 0xFF654321, 0.25f);
+		var originals = List.<SpriteContents>of(white, invalid, first, duplicate);
+		var batch = FacetBakedOutlineTextures.prepare(originals);
+		try {
+			assertEquals(originals, batch.sprites().subList(0, originals.size()));
+			assertEquals(2, batch.generated().size());
+			assertEquals(2L * 32 * 32 * 4, batch.pixelBytes());
+			var variant = batch.generated().stream().filter(sprite ->
+					sprite.name().equals(FacetBakedOutlineTextures.variantId(first.name()))).findFirst().orElseThrow();
+			var cutoff = SpriteContents.class.getDeclaredField("alphaCutoffBias");
+			cutoff.setAccessible(true);
+			assertEquals(0.125f, cutoff.getFloat(variant));
+		} finally {
+			batch.closeGenerated();
+		}
+	}
+
+	@Test
 	void existingVariantIdsAreNotOverwritten() {
 		var white = fixtures.contents("minecraft:block/white_concrete", 16, 0xFFDCDCDC);
 		var stone = fixtures.contents("minecraft:block/stone", 16, 0xFF808080);

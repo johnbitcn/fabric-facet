@@ -77,7 +77,7 @@ public final class FacetBakedOutlineTextures {
 				Identifier id = variantId(source.name());
 				int size = outputSize(source.width());
 				long cost = (long) size * size * 4;
-				if (occupied.contains(id) || bytes + cost > MAX_PIXEL_BYTES) {
+				if (occupied.contains(id) || names.contains(id) || bytes + cost > MAX_PIXEL_BYTES) {
 					continue;
 				}
 				NativeImage baked = bakeImage(image(source), modulation);
