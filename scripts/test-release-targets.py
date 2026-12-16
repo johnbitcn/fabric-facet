@@ -19,7 +19,8 @@ class ReleaseTargetsTest(unittest.TestCase):
                                  "include 'versions:neoforge-26.1.2'\n"
                                  "\tinclude 'versions:fabric-26.4-snapshot-10'\n"
                                  "\tinclude 'versions:fabric-26.4-pre-2'\n"
-                                 "\tinclude 'versions:fabric-26.4-rc-1'\n")
+                                 "\tinclude 'versions:fabric-26.4-rc-1'\n"
+                                 "\tinclude 'versions:fabric-26.4.1-rc-3'\n")
         self.manifest = root / "v9.0.0.targets"
 
     def select(self, content):
@@ -54,7 +55,8 @@ class ReleaseTargetsTest(unittest.TestCase):
             self.select("fabric-26.2\nfabric-26.2\n")
 
     def test_preview_cannot_enter_stable_release(self):
-        for target in ("fabric-26.4-snapshot-10", "fabric-26.4-pre-2", "fabric-26.4-rc-1"):
+        for target in ("fabric-26.4-snapshot-10", "fabric-26.4-pre-2", "fabric-26.4-rc-1",
+                       "fabric-26.4.1-rc-3"):
             with self.subTest(target=target), self.assertRaisesRegex(ValueError, "preview workflow"):
                 self.select(f"{target}\n")
 

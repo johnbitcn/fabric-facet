@@ -52,6 +52,17 @@ def versionConfigs = [
 		],
 	]
 
+if (findProject(":versions:fabric-26.4.1-rc-3") != null) {
+	versionConfigs[":versions:fabric-26.4.1-rc-3"] = versionConfigs[":versions:fabric-26.4"] + [
+			minecraftVersion: findProperty("minecraft_version_26_4_1_rc_3"),
+			fabricApiVersion: findProperty("fabric_api_version_26_4_1_rc_3"),
+			fabricApiMinVersion: findProperty("fabric_api_version_26_4_1_rc_3"),
+			lifecycleEventsVersion: findProperty("lifecycle_events_version_26_4_1_rc_3"),
+			minecraftDependency: "26.4.1-rc.3",
+			preview: "rc3-preview.1",
+	]
+}
+
 allprojects {
 	group = rootProject.maven_group
 
@@ -83,13 +94,14 @@ subprojects {
 }
 
 versionConfigs.each { projectPath, cfg ->
-	def isFabric26_4 = projectPath == ":versions:fabric-26.4"
-	def hasTests = projectPath == ":versions:fabric-26.2" || isFabric26_4
+	def hasTests = projectPath == ":versions:fabric-26.2" || !cfg.legacyRenderer
 	project(projectPath) {
 		apply plugin: "net.fabricmc.fabric-loom"
 		apply plugin: "com.modrinth.minotaur"
 
-		version = rootProject.mod_version
+		def modVersion = cfg.preview ? "${rootProject.mod_version}-${cfg.preview}" : rootProject.mod_version
+		def versionSrc = cfg.preview ? rootProject.file("versions/fabric-26.4/src") : file("src")
+		version = modVersion
 
 		base {
 			archivesName = cfg.archivesName
@@ -107,8 +119,8 @@ versionConfigs.each { projectPath, cfg ->
 
 		sourceSets {
 			client {
-				def javaDirs = [rootProject.file("src/outline_core/java"), rootProject.file("src/shared/java"), file("src/client/java")]
-				def resourceDirs = [rootProject.file("src/outline_core/resources"), file("src/client/resources"), rootProject.file("src/shared/resources")]
+				def javaDirs = [rootProject.file("src/outline_core/java"), rootProject.file("src/shared/java"), new File(versionSrc, "client/java")]
+				def resourceDirs = [rootProject.file("src/outline_core/resources"), new File(versionSrc, "client/resources"), rootProject.file("src/shared/resources")]
 
 				if (cfg.legacyRenderer) {
 					javaDirs.add(rootProject.file("src/legacy_renderer/java"))
@@ -119,7 +131,7 @@ versionConfigs.each { projectPath, cfg ->
 				if (!cfg.legacyRenderer) {
 					// Version overrides replace shared sources only in this target.
 					java.exclude { entry ->
-						def override = file("src/client/java/${entry.path}")
+						def override = new File(versionSrc, "client/java/${entry.path}")
 						override.isFile() && entry.file != override
 					}
 				}
@@ -134,7 +146,7 @@ versionConfigs.each { projectPath, cfg ->
 			implementation "net.fabricmc.fabric-api:fabric-lifecycle-events-v1:${cfg.lifecycleEventsVersion}"
 			implementation(cfg.modMenuDependency) {
 				// Keep the 26.4 API modules aligned with the pinned Fabric API bundle.
-				transitive = !isFabric26_4
+				transitive = cfg.legacyRenderer
 			}
 			if (hasTests) {
 				testImplementation platform("org.junit:junit-bom:5.12.1")
@@ -145,10 +157,11 @@ versionConfigs.each { projectPath, cfg ->
 
 		if (hasTests) {
 			sourceSets.test.java.srcDir(rootProject.file("src/outline_core/test/java"))
-			if (isFabric26_4) {
+			if (!cfg.legacyRenderer) {
+				sourceSets.test.java.srcDir(new File(versionSrc, "test/java"))
 				sourceSets.test.java.srcDir(rootProject.file("versions/fabric-26.2/src/test/java"))
 				sourceSets.test.java.exclude { entry ->
-					def override = file("src/test/java/${entry.path}")
+					def override = new File(versionSrc, "test/java/${entry.path}")
 					override.isFile() && entry.file != override
 				}
 			}
@@ -162,14 +175,14 @@ versionConfigs.each { projectPath, cfg ->
 
 		tasks.withType(ProcessResources).configureEach {
 			duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-			inputs.property "version", rootProject.mod_version
+			inputs.property "version", modVersion
 			inputs.property "loader_min_version", cfg.loaderMinVersion
 			inputs.property "fabric_api_min_version", cfg.fabricApiMinVersion
 			inputs.property "minecraft_dependency", cfg.minecraftDependency
 
 			filesMatching("fabric.mod.json") {
 				expand(
-						"version": rootProject.mod_version,
+						"version": modVersion,
 						"loader_min_version": cfg.loaderMinVersion,
 						"fabric_api_min_version": cfg.fabricApiMinVersion,
 						"minecraft_dependency": cfg.minecraftDependency)
@@ -186,17 +199,11 @@ versionConfigs.each { projectPath, cfg ->
 			}
 		}
 
-		tasks.matching { it.name == "remapJar" }.configureEach {
-			archiveVersion.set("${rootProject.mod_version}-${cfg.minecraftVersion}")
-		}
-
-		tasks.matching { it.name == "jar" }.configureEach {
-			archiveVersion.set("${rootProject.mod_version}-${cfg.minecraftVersion}")
-		}
-
-		tasks.matching { it.name == "sourcesJar" }.configureEach {
-			duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-			archiveVersion.set("${rootProject.mod_version}-${cfg.minecraftVersion}")
+		tasks.matching { it.name in ["remapJar", "jar", "sourcesJar"] }.configureEach {
+			if (it.name == "sourcesJar") {
+				duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+			}
+			archiveVersion.set("${modVersion}-${cfg.minecraftVersion}")
 		}
 
 		java {
@@ -211,13 +218,13 @@ versionConfigs.each { projectPath, cfg ->
 			modrinth {
 				token = System.getenv("MODRINTH_TOKEN") ?: (modrinthDebugMode ? "debug-token" : null)
 				projectId = findProperty("modrinth_project_id") ?: System.getenv("MODRINTH_PROJECT_ID")
-				versionName = "${cfg.archivesName} ${rootProject.mod_version} for Minecraft ${cfg.minecraftVersion}"
-				versionNumber = "${rootProject.mod_version}+mc${cfg.minecraftVersion}"
-				versionType = findProperty("modrinth_version_type") ?: "release"
+				versionName = "${cfg.archivesName} ${modVersion} for Minecraft ${cfg.minecraftVersion}"
+				versionNumber = "${modVersion}+mc${cfg.minecraftVersion}"
+				versionType = cfg.preview ? "alpha" : (findProperty("modrinth_version_type") ?: "release")
 				uploadFile = tasks.named("jar").get()
 				gameVersions = [cfg.minecraftVersion]
 				loaders = ["fabric"]
-				changelog = findProperty("modrinth_changelog") ?: "Facet ${rootProject.mod_version} for Minecraft ${cfg.minecraftVersion}."
+				changelog = findProperty("modrinth_changelog") ?: "Facet ${modVersion} for Minecraft ${cfg.minecraftVersion}."
 				syncBodyFrom = rootProject.file("README.md").text
 				debugMode = modrinthDebugMode
 
@@ -235,5 +242,5 @@ versionConfigs.each { projectPath, cfg ->
 }
 
 tasks.named("build") {
-	dependsOn versionConfigs.keySet().collect { "${it}:build" }
+	dependsOn versionConfigs.findAll { !it.value.preview }.keySet().collect { "${it}:build" }
 }
