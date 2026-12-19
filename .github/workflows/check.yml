@@ -1,0 +1,31 @@
+name: Check Facet
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  stable:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6.0.1
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Check project configuration and release helpers
+        run: |
+          python3 scripts/test-project-check.py
+          python3 scripts/check-project.py
+          python3 scripts/test-release-targets.py
+          python3 scripts/test-modrinth-description.py
+      - name: Build and test stable targets
+        run: ./gradlew build --no-daemon --console=plain
+      - name: Check stable build outputs
+        run: python3 scripts/check-project.py --stable-build

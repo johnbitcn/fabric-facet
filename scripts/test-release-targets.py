@@ -15,6 +15,7 @@ class ReleaseTargetsTest(unittest.TestCase):
         self.settings = root / "settings.gradle"
         self.settings.write_text("include 'versions:fabric-26.2'\n"
                                  "include 'versions:fabric-26.4'\n"
+                                 "include 'versions:fabric-26.4.1'\n"
                                  "include 'versions:neoforge-26.1'\n"
                                  "include 'versions:neoforge-26.1.2'\n"
                                  "\tinclude 'versions:fabric-26.4-snapshot-10'\n"
@@ -37,6 +38,7 @@ class ReleaseTargetsTest(unittest.TestCase):
     def test_versions_are_exact_not_prefix_matches(self):
         self.assertEqual(["neoforge-26.1.2"], self.select("neoforge-26.1.2\n"))
         self.assertEqual(["fabric-26.4"], self.select("fabric-26.4\n"))
+        self.assertEqual(["fabric-26.4.1"], self.select("fabric-26.4.1\n"))
 
     def test_missing_manifest_fails(self):
         with self.assertRaises(FileNotFoundError):

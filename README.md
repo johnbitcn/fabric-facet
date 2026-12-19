@@ -12,7 +12,7 @@ Oh, and I added the sound effects my children love. They're seriously cool!
 Now I'm sharing it. I hope you enjoy it!
 
 ## Latest Update
-Added Fabric support for the Minecraft 26.4 release.
+Added Fabric support for the Minecraft 26.4.1 release.
 
 ## Complete Feature List
 

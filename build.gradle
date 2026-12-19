@@ -52,6 +52,17 @@ def versionConfigs = [
 		],
 	]
 
+versionConfigs[":versions:fabric-26.4.1"] = versionConfigs[":versions:fabric-26.4"] + [
+		minecraftVersion: findProperty("minecraft_version_26_4_1"),
+		loaderMinVersion: findProperty("loader_min_version_26_4_1"),
+		fabricApiVersion: findProperty("fabric_api_version_26_4_1"),
+		fabricApiMinVersion: findProperty("fabric_api_min_version_26_4_1"),
+		lifecycleEventsVersion: findProperty("lifecycle_events_version_26_4_1"),
+		modMenuDependency: findProperty("modmenu_dependency_26_4_1"),
+		minecraftDependency: "26.4.1",
+		versionSrc: "versions/fabric-26.4/src",
+]
+
 if (findProject(":versions:fabric-26.4.1-rc-3") != null) {
 	versionConfigs[":versions:fabric-26.4.1-rc-3"] = versionConfigs[":versions:fabric-26.4"] + [
 			minecraftVersion: findProperty("minecraft_version_26_4_1_rc_3"),
@@ -59,6 +70,7 @@ if (findProject(":versions:fabric-26.4.1-rc-3") != null) {
 			fabricApiMinVersion: findProperty("fabric_api_version_26_4_1_rc_3"),
 			lifecycleEventsVersion: findProperty("lifecycle_events_version_26_4_1_rc_3"),
 			minecraftDependency: "26.4.1-rc.3",
+			versionSrc: "versions/fabric-26.4/src",
 			preview: "rc3-preview.1",
 	]
 }
@@ -100,7 +112,7 @@ versionConfigs.each { projectPath, cfg ->
 		apply plugin: "com.modrinth.minotaur"
 
 		def modVersion = cfg.preview ? "${rootProject.mod_version}-${cfg.preview}" : rootProject.mod_version
-		def versionSrc = cfg.preview ? rootProject.file("versions/fabric-26.4/src") : file("src")
+		def versionSrc = cfg.versionSrc ? rootProject.file(cfg.versionSrc) : file("src")
 		version = modVersion
 
 		base {
